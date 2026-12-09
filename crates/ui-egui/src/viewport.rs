@@ -535,6 +535,9 @@ pub struct ViewportState {
     pub(crate) trackpad_gesture_bracketed: bool,
     /// The inertia after the fingers lift, which ends when the modifiers change (#7327).
     pub(crate) trackpad_coast: crate::navigation::TrackpadCoast,
+    /// The view navigator is hidden in every view because the page around the app draws its own
+    /// (`ui.navigator {hidden}`, for an embedding page such as Vue). Not saved: it lasts the session.
+    pub(crate) navigator_hidden: bool,
     /// A primary press on the axis gizmo: the pointer position used by its last orbit step.
     pub axis_drag: Option<Pos2>,
     /// The centre the gizmo drag last warped the cursor to, until the pointer next lands near
@@ -13810,6 +13813,11 @@ fn axis_center(app: &SolveApp, rect: Rect) -> Pos2 {
 pub(crate) const AXIS_CENTER_LIFT: f32 = 4.0;
 
 fn compass_enabled(app: &SolveApp) -> bool {
+    !app.viewport.navigator_hidden && compass_on_view(app)
+}
+
+/// The view shows a navigator (its own setting), whether this app draws it or the page around it does.
+fn compass_on_view(app: &SolveApp) -> bool {
     let views = &app.docs.views;
     app.viewport.compass_view.and_then(|id| views.get(id)).unwrap_or_else(|| views.active()).compass
 }
@@ -13818,6 +13826,25 @@ pub(crate) fn axis_rect(app: &SolveApp, rect: Rect) -> Rect {
     if !compass_enabled(app) {
         return Rect::NOTHING;
     }
+    axis_box(app, rect)
+}
+
+/// Where the view navigator is, or would be while the page draws its own (`ui.navigator`): its box
+/// and its middle, in points. None when the view has no navigator or there is no 3D view.
+pub(crate) fn navigator_place(app: &SolveApp) -> Option<(Rect, Pos2)> {
+    let rect = app.viewport.rect?;
+    if !compass_on_view(app) {
+        return None;
+    }
+    let b = axis_box(app, rect);
+    if !b.is_positive() || !b.is_finite() {
+        return None;
+    }
+    let c = b.center();
+    Some((b, if crate::view_gizmo::style(app) == crate::prefs::NavigatorStyle::Axes { c - vec2(0.0, AXIS_CENTER_LIFT) } else { c }))
+}
+
+fn axis_box(app: &SolveApp, rect: Rect) -> Rect {
     let axis = app
         .viewport
         .layout

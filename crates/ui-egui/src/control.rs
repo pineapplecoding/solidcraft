@@ -1100,6 +1100,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value, in
         "ui.editFolder" => ui_edit_folder(app, p),
         "ui.selection" => ui_selection(app),
         "ui.triad" => ui_triad(app),
+        "ui.navigator" => ui_navigator(app, p),
         "ui.dialogInput" => with(p, |q| ui_dialog_input(app, q)),
         "ui.handles" => with(p, |q: params::Handles| {
             // The handles drawn last frame (toolbar buttons `toolbar:<id>`, panels, browser rows…).
@@ -1368,6 +1369,28 @@ fn ui_gpu_fixture(app: &mut SolveApp, p: &Value) -> Outcome {
 }
 
 /// `ui.triad`: screen points of a clicked drawn point's arrows (sketch_move_classic only).
+/// `ui.navigator {hidden?}`: for a page that draws its own view navigator over the app (Vue's view
+/// cube). `hidden` hides this app's navigator in every view for the session. The reply says where the
+/// navigator is or would be (`rect` [x0, y0, x1, y1] and `centre` [x, y], in points; null with no 3D
+/// view or a view without one), with the camera as drawn, so one request a frame keeps such a page in step.
+fn ui_navigator(app: &mut SolveApp, p: &Value) -> Outcome {
+    match p.get("hidden") {
+        None | Some(Value::Null) => {}
+        Some(Value::Bool(on)) => app.viewport.navigator_hidden = *on,
+        Some(_) => return err("`hidden` must be true or false"),
+    }
+    if let Some(k) = p.as_object().and_then(|o| o.keys().find(|k| *k != "hidden")) {
+        return err(format!("unknown field `{k}` (it takes hidden)"));
+    }
+    let place = crate::viewport::navigator_place(app);
+    ok(json!({
+        "hidden": app.viewport.navigator_hidden,
+        "rect": place.map(|(r, _)| [r.min.x, r.min.y, r.max.x, r.max.y]),
+        "centre": place.map(|(_, c)| [c.x, c.y]),
+        "camera": drawn(app),
+    }))
+}
+
 fn ui_triad(app: &SolveApp) -> Outcome {
     let Some(rect) = app.viewport.rect else { return err("no viewport") };
     let proj = crate::viewport::projection(app, rect);
