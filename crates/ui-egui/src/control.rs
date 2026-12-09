@@ -1372,7 +1372,7 @@ fn ui_gpu_fixture(app: &mut SolveApp, p: &Value) -> Outcome {
 /// `ui.navigator {hidden?}`: for a page that draws its own view navigator over the app (Vue's view
 /// cube). `hidden` hides this app's navigator in every view for the session. The reply says where the
 /// navigator is or would be (`rect` [x0, y0, x1, y1] and `centre` [x, y], in points; null with no 3D
-/// view or a view without one), with the camera as drawn, so one request a frame keeps such a page in step.
+/// view or a view without one), the 3D view's own box (`view`, the same way), and the camera as drawn, so one request a frame keeps such a page in step.
 fn ui_navigator(app: &mut SolveApp, p: &Value) -> Outcome {
     match p.get("hidden") {
         None | Some(Value::Null) => {}
@@ -1387,6 +1387,7 @@ fn ui_navigator(app: &mut SolveApp, p: &Value) -> Outcome {
         "hidden": app.viewport.navigator_hidden,
         "rect": place.map(|(r, _)| [r.min.x, r.min.y, r.max.x, r.max.y]),
         "centre": place.map(|(_, c)| [c.x, c.y]),
+        "view": app.viewport.rect.map(|r| [r.min.x, r.min.y, r.max.x, r.max.y]),
         "camera": drawn(app),
     }))
 }
